@@ -137,6 +137,12 @@ def _read_files(source: Path) -> dict[str, bytes]:
     for path in sorted(source.rglob("*")):
         if not path.is_file() or path.name == "signature.json":
             continue
+        # Tests import the package in place, so __pycache__ and editor droppings
+        # exist next to the sources; never sign machine-specific bytecode.
+        if path.suffix in {".pyc", ".pyo"} or any(
+            part == "__pycache__" or part.startswith(".") for part in path.relative_to(source).parts
+        ):
+            continue
         relative = path.relative_to(source).as_posix()
         if relative.startswith("/") or ".." in relative.split("/") or "\\" in relative:
             raise PackageError(f"unsafe path: {relative}")

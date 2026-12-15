@@ -48,6 +48,7 @@ def test_the_package_packs_signs_and_verifies_without_the_test_suite(tmp_path):
     assert "plugin/commandcode.py" in verified["files"]
     assert not any(name.startswith("tests/") for name in verified["files"])
     assert not any(name.startswith("docs/") for name in verified["files"])
+    assert not any("__pycache__" in name or name.endswith(".pyc") for name in verified["files"])
 
 
 @pytest.mark.parametrize(
