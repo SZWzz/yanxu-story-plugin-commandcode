@@ -103,7 +103,7 @@ def _clean_key(value: Any) -> str:
 class Plugin:
     def __init__(self) -> None:
         self.name = "Command Code Quota"
-        self.version = "0.1.0"
+        self.version = "0.2.0"
         self.enabled = True
         self.logger: Any = None
         self.host: Any = None

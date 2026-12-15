@@ -1,10 +1,11 @@
 # 宿主补丁草案：`provider.credential` 宿主调用
 
-**状态：草案，未应用到 Yanxu Story。** 本插件现在能独立工作（Key 走令环境变量或私有
-`credentials.json`）；这份草案说明怎样把它接到作者在「设置 → 模型与连接」里已经保存的那把
-Command Code Key，避免同一把 Key 存两份。
+**状态：已应用到 Yanxu Story（2026-12-15）。** `yanxu-plugin-sdk` 0.2.0 加入了
+`provider:read`；应用侧 `backend/plugin_story_api.py` 新增 `provider.credential` 宿主调用，
+只允许 `command-code`；安装审阅界面把它标成「读取模型供应商密钥」。下面的草案保留作为
+实现记录与回滚/移植参考。
 
-插件侧已经实现探测，不需要再改：
+插件侧实现（0.2.0）：
 
 ```python
 # plugin/main.py

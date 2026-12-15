@@ -2,13 +2,14 @@
   "schema": 2,
   "id": "commandcode_quota",
   "name": "Command Code Quota",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "entry": "plugin.main:Plugin",
   "publisher": "Yanxu Story",
   "description": "读取 Command Code 账户的余额和 5 小时/每周/每月额度，在工作区里用一个只读页面展示。",
   "permissions": [
     "log",
     "network",
+    "provider:read",
     "storage",
     "ui:pages"
   ],

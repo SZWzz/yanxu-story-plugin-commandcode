@@ -14,7 +14,7 @@
 | 差异 | 上游假设 | Yanxu Story 现状 | 本插件的处理 |
 |---|---|---|---|
 | 网络耗时 | 路由同步请求上游，实测 8–20 s | 插件 HTTP 路由硬上限 15 s（`backend/plugin_sandbox/runtime.py#DEFAULT_ROUTE_TIMEOUT`） | 路由只读快照；网络请求放到后台线程，按 TTL 触发刷新 |
-| 凭据 | `ctx.credentials` 服务 + 凭据条目下拉 | 没有宿主凭据接口；宿主方法白名单只有 `story.*`；worker 的 `ctx.config` 是 `{}`，设置值也不下发 | 三级解析：`provider.credential`（未来）→ 环境变量 → 私有 `credentials.json`（0600）；宿主补丁见 `docs/host-credential-api.patch.md` |
+| 凭据 | `ctx.credentials` 服务 + 凭据条目下拉 | 宿主新增 `provider.credential`（`provider:read` 权限，0.2.0 SDK）；worker 的 `ctx.config` 是 `{}`，设置值仍不下发 | 三级解析：`provider.credential` 宿主调用 → 环境变量 → 私有 `credentials.json`（0600）；见 `docs/host-credential-api.patch.md` |
 | 页面 | React 组件挂在 composer dock 插槽 | 只有 iframe 页面：`<iframe sandbox="allow-scripts">`，CSP `connect-src 'none'`、`script-src 'unsafe-inline'`，没有 `allow-same-origin`/`allow-forms`/`allow-storage-access` | 页面由插件进程**服务端渲染**；刷新用普通链接和 `<meta http-equiv="refresh">`；主题通过宿主已有的 `get_theme` postMessage 桥获取 |
 
 ## 文件对照
@@ -66,8 +66,9 @@
 2. `backend/plugins.py` 的 `save_settings` 保存到 `<data>/settings.json`，但 worker 的
    `ctx.config` 固定是 `{}`，`get_settings` 的结果没有下发到插件进程——声明式设置目前只有
    宿主侧表单消费端。建议补上「启动/刷新时把设置作为 `config` 传给 worker」。
-3. `PluginStoryApi` 的 host-call 白名单只有 `story.*`；没有读取模型供应商凭据的方法。
-   这就是本插件需要手写 Key 文件的原因。
+3. `PluginStoryApi` 的 host-call 新增 `provider.credential`（`provider:read` 权限，仅
+   `command-code`）；0.1.0 时代没有这个方法，所以要求宿主升级到带该权限的版本，旧宿主
+   上插件仍会回落到环境变量/私有 `credentials.json`。
 4. `frontend/src/features/plugins/PluginPageHost.tsx` 对 iframe 页面没有 `allow-forms`；
    页面 CSP 也没有 `form-action`，但 sandbox 会先拦截。若以后想让插件页面自己填写 Key，
    需要宿主增加一个白名单桥接动作（例如 `save_secret`），而不是放宽 sandbox。

@@ -42,7 +42,7 @@ DEFAULT_BASE_URL = "https://api.commandcode.ai"
 # Command Code's usage / subscriptions / whoami endpoints were measured at
 # 8-20 s. Anything below 20 s would abort requests that do eventually answer.
 DEFAULT_TIMEOUT_SECONDS = 30.0
-DEFAULT_USER_AGENT = "yanxu-story-commandcode-quota/0.1.0"
+DEFAULT_USER_AGENT = "yanxu-story-commandcode-quota/0.2.0"
 
 SNAPSHOT_FILE = "snapshot.json"
 # A value older than this is not fit to show even as a fallback.

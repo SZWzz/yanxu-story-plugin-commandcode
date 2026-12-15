@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-15
+
+- 新增 `provider:read` 权限：优先通过宿主 `provider.credential` 复用作者在
+  「模型与连接」里保存的 Command Code Key（`key_source=host`）；宿主未提供该方法时
+  才回落到环境变量或私有 `credentials.json`。
+
 ## 0.1.0 — 2026-12-15
 
 - 首次移植发布：Command Code 余额与 5 小时 / 每周 / 每月额度页面（工作区 iframe 页面）。

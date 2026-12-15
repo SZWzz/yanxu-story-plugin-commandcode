@@ -16,18 +16,19 @@ Command Code 余额/额度面板）移植成 **Yanxu Story** 的插件之一。
 
 ## 安装
 
-在 **设置 → 插件 → 安装插件** 里选择发布包 `dist/commandcode_quota-0.1.0.yxplugin`，
-核对发布者指纹与权限后安装。安装后侧栏「项目内容」会出现 **Command Code 额度**。
+在 **设置 → 插件 → 发现** 里选择官方插件 **Command Code Quota**，或在
+**设置 → 插件 → 安装插件** 里选择发布包 `dist/commandcode_quota-0.2.0.yxplugin`。
+安装后侧栏「项目内容」会出现 **Command Code 额度**。
 
-权限：`log`、`network`、`storage`、`ui:pages`。
+权限：`log`、`network`、`provider:read`、`storage`、`ui:pages`。
 
 ## 配置 API Key
 
 插件按以下顺序取 Key：
 
 1. **宿主凭据接口** `provider.credential`（调用参数 `{"provider": "command-code"}`）——
-   Yanxu Story 目前还没有暴露这个宿主方法；插件会探测一次，拿不到就继续往下走。
-   宿主侧的补丁草案见 [docs/host-credential-api.patch.md](docs/host-credential-api.patch.md)。
+   复用作者在「模型与连接」里保存的 Command Code Key（要求宿主支持 0.2.0 及以上的
+   `provider:read` 权限）。成功时页面显示「来源：host」，不需要再写本地文件。
 2. 环境变量 `COMMANDCODE_API_KEY`（或 `STORYIDE_COMMANDCODE_API_KEY`）。
 3. 插件私有目录里的 `credentials.json`（0600）：
 
@@ -114,8 +115,8 @@ python scripts/integration_check.py --app /path/to/yanxu-story
 ```bash
 python scripts/pack_plugin.py keygen --out keys/publisher.json
 python scripts/pack_plugin.py pack . --key keys/publisher.json \
-  --out dist/commandcode_quota-0.1.0.yxplugin
-python scripts/pack_plugin.py inspect dist/commandcode_quota-0.1.0.yxplugin
+  --out dist/commandcode_quota-0.2.0.yxplugin
+python scripts/pack_plugin.py inspect dist/commandcode_quota-0.2.0.yxplugin
 ```
 
 私钥绝不能提交；发布 CI 通过 `PLUGIN_SIGNING_KEY` 签名。

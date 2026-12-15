@@ -160,3 +160,52 @@ def test_saving_a_key_keeps_an_optional_origin_override(plugin, transport, stora
         "api_key": "new-key",
     }
     assert plugin.quota.base_url == "http://127.0.0.1:9"
+
+
+def test_the_host_provider_credential_is_preferred_over_a_local_file(plugin, transport, storage):
+    called = []
+
+    class Host:
+        def call(self, name, arguments):
+            called.append((name, arguments))
+            if name != "provider.credential":
+                raise RuntimeError(f"unexpected host call: {name}")
+            return {"provider": "command-code", "configured": True, "api_key": "host-key"}
+
+    plugin.host = Host()
+    (storage / "credentials.json").write_text(
+        json.dumps({"api_key": "file-key"}) + "\n", encoding="utf-8"
+    )
+    _inject_transport(plugin, transport)
+    plugin._refresh_credentials()
+
+    assert called == [("provider.credential", {"provider": "command-code"})]
+    assert plugin.quota.api_key == "host-key"
+    assert plugin._last_source == "host"
+    plugin.quota.wait_for_refresh(5)
+    assert transport.calls
+    assert all(
+        call["headers"]["authorization"] == "Bearer host-key"
+        for call in transport.calls
+    )
+
+
+def test_a_host_without_the_credential_method_falls_back_to_the_local_file(plugin, transport, storage):
+    class Host:
+        def call(self, name, arguments):
+            raise RuntimeError("unknown_host_method")
+
+    plugin.host = Host()
+    (storage / "credentials.json").write_text(
+        json.dumps({"api_key": "file-key"}) + "\n", encoding="utf-8"
+    )
+    plugin._refresh_credentials()
+
+    assert plugin.quota.api_key == "file-key"
+    assert plugin._last_source == "file"
+    # The refusal is remembered: a later refresh does not re-ask the host.
+    from types import SimpleNamespace
+
+    plugin.host = SimpleNamespace(call=lambda *_: (_ for _ in ()).throw(AssertionError("re-probed")))
+    plugin._refresh_credentials()
+    assert plugin.quota.api_key == "file-key"

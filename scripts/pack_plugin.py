@@ -36,7 +36,7 @@ PACKAGED_PREFIXES = ("plugin/", "wheels/")
 
 ALLOWED_PERMISSIONS = frozenset({
     "notes:read", "notes:write", "network", "storage", "log",
-    "agent:tools", "ui:pages", "story:read", "story:propose",
+    "agent:tools", "ui:pages", "story:read", "story:propose", "provider:read",
 })
 MANIFEST_SCHEMAS = {1, 2}
 SIGNATURE_SCHEMA = 1

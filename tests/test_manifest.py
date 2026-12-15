@@ -25,7 +25,7 @@ def test_the_manifest_declares_one_iframe_page_in_the_workspace():
     assert manifest["schema"] == 2
     assert manifest["id"] == "commandcode_quota"
     assert manifest["entry"] == "plugin.main:Plugin"
-    assert {"network", "storage", "ui:pages"} <= set(manifest["permissions"])
+    assert {"network", "storage", "ui:pages", "provider:read"} <= set(manifest["permissions"])
 
     pages = manifest["contributes"]["pages"]
     assert [page["id"] for page in pages] == ["overview"]
@@ -43,7 +43,7 @@ def test_the_package_packs_signs_and_verifies_without_the_test_suite(tmp_path):
 
     verified = pack_plugin.verify_package(package.read_bytes())
     assert verified["manifest"]["id"] == "commandcode_quota"
-    assert verified["manifest"]["version"] == "0.1.0"
+    assert verified["manifest"]["version"] == "0.2.0"
     assert "plugin/main.py" in verified["files"]
     assert "plugin/commandcode.py" in verified["files"]
     assert not any(name.startswith("tests/") for name in verified["files"])
