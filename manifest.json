@@ -1,0 +1,39 @@
+{
+  "schema": 2,
+  "id": "commandcode_quota",
+  "name": "Command Code Quota",
+  "version": "0.1.0",
+  "entry": "plugin.main:Plugin",
+  "publisher": "Yanxu Story",
+  "description": "读取 Command Code 账户的余额和 5 小时/每周/每月额度，在工作区里用一个只读页面展示。",
+  "permissions": [
+    "log",
+    "network",
+    "storage",
+    "ui:pages"
+  ],
+  "python": ">=3.11",
+  "marketplace": {
+    "categories": [
+      "account",
+      "usage"
+    ],
+    "license": "MIT",
+    "min_app_version": "0.6.3",
+    "official": true,
+    "summary": "Balance, the 5-hour / weekly / monthly windows and reset times, read from Command Code's own account API."
+  },
+  "contributes": {
+    "pages": [
+      {
+        "id": "overview",
+        "title": "Command Code 额度",
+        "nav": "workspace",
+        "layout": {
+          "kind": "iframe",
+          "entry": "pages/overview/index.html"
+        }
+      }
+    ]
+  }
+}

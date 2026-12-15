@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+      - name: Sign package
+        env:
+          PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+        run: |
+          set -eu
+          test -n "$PLUGIN_SIGNING_KEY" || { echo "PLUGIN_SIGNING_KEY is not configured"; exit 1; }
+          printf '%s' "$PLUGIN_SIGNING_KEY" > /tmp/publisher-key.json
+          chmod 600 /tmp/publisher-key.json
+          ID=$(python -c "import json;print(json.load(open('manifest.json'))['id'])")
+          VERSION=$(python -c "import json;print(json.load(open('manifest.json'))['version'])")
+          python scripts/pack_plugin.py pack . --key /tmp/publisher-key.json \
+            --out "dist/${ID}-${VERSION}.yxplugin"
+          sha256sum dist/*.yxplugin > dist/SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.yxplugin
+            dist/SHA256SUMS

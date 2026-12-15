@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
+      - name: Package smoke test
+        run: |
+          python scripts/pack_plugin.py keygen --out /tmp/ci-key.json
+          python scripts/pack_plugin.py pack . --key /tmp/ci-key.json --out /tmp/plugin.yxplugin
+          python scripts/pack_plugin.py inspect /tmp/plugin.yxplugin >/dev/null

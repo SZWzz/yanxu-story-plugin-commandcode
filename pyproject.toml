@@ -1,0 +1,19 @@
+[project]
+name = "yanxu-story-commandcode-quota"
+version = "0.1.0"
+description = "Command Code balance and quota page for Yanxu Story"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
