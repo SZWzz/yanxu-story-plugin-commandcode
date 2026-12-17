@@ -38,6 +38,7 @@ ALLOWED_PERMISSIONS = frozenset({
     "notes:read", "notes:write", "network", "storage", "log",
     "agent:tools", "ui:pages", "story:read", "story:propose", "provider:read",
 })
+HOST_SLOTS = {"composer.dock", "settings.section"}
 MANIFEST_SCHEMAS = {1, 2}
 SIGNATURE_SCHEMA = 1
 TOOL_NAME = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
@@ -118,8 +119,8 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
             seen_pages.add(page_id)
             if not isinstance(page.get("title"), str) or not page["title"].strip():
                 raise PackageError(f"page {page_id}: title is required")
-            if page.get("nav", "workspace") != "workspace":
-                raise PackageError(f"page {page_id}: only nav=workspace is supported")
+            if page.get("nav", "workspace") not in {"workspace", "settings"}:
+                raise PackageError(f"page {page_id}: nav must be workspace or settings")
             layout = page.get("layout")
             if not isinstance(layout, dict) or layout.get("kind") not in PAGE_LAYOUTS:
                 raise PackageError(f"page {page_id}: layout.kind must be one of {sorted(PAGE_LAYOUTS)}")
@@ -130,6 +131,52 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
         settings = contributes.get("settings")
         if settings is not None and (not isinstance(settings, dict) or not isinstance(settings.get("schema"), dict)):
             raise PackageError("contributes.settings.schema must be an object")
+        slots = contributes.get("slots", [])
+        if not isinstance(slots, list):
+            raise PackageError("contributes.slots must be a list")
+        if slots and "ui:pages" not in permissions:
+            raise PackageError("slots require the ui:pages permission")
+        seen_slots: set[str] = set()
+        for slot in slots:
+            if not isinstance(slot, dict):
+                raise PackageError("each slot must be an object")
+            slot_id = slot.get("id")
+            if not isinstance(slot_id, str) or not PAGE_ID.match(slot_id):
+                raise PackageError("slot.id must be lowercase letters/digits/underscore")
+            if slot_id in seen_slots:
+                raise PackageError(f"duplicate slot: {slot_id}")
+            seen_slots.add(slot_id)
+            target = slot.get("slot")
+            if target not in HOST_SLOTS:
+                raise PackageError(f"slot {slot_id}: unknown host slot {target!r}")
+            if not isinstance(slot.get("title"), str) or not slot["title"].strip():
+                raise PackageError(f"slot {slot_id}: title is required")
+            layout = slot.get("layout")
+            if not isinstance(layout, dict):
+                raise PackageError(f"slot {slot_id}: layout must be an object")
+            kind = layout.get("kind")
+            if kind == "readout":
+                route = layout.get("route")
+                if (
+                    not isinstance(route, str)
+                    or not route.startswith("/")
+                    or route.startswith("//")
+                    or ".." in route.split("/")
+                    or "://" in route
+                    or "?" in route
+                    or "#" in route
+                    or any(char.isspace() for char in route)
+                ):
+                    raise PackageError(f"slot {slot_id}: layout.route must be a plugin-relative path")
+            elif kind == "settings":
+                if settings is None:
+                    raise PackageError(f"slot {slot_id}: settings layout requires contributes.settings")
+            else:
+                raise PackageError(f"slot {slot_id}: layout.kind must be readout/settings")
+            if target == "settings.section" and kind != "settings":
+                raise PackageError(f"slot {slot_id}: settings.section only accepts the settings layout")
+            if target == "composer.dock" and kind != "readout":
+                raise PackageError(f"slot {slot_id}: composer.dock only accepts the readout layout")
 
 
 def _read_files(source: Path) -> dict[str, bytes]:

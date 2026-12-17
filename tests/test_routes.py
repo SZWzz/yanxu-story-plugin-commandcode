@@ -209,3 +209,67 @@ def test_a_host_without_the_credential_method_falls_back_to_the_local_file(plugi
     plugin.host = SimpleNamespace(call=lambda *_: (_ for _ in ()).throw(AssertionError("re-probed")))
     plugin._refresh_credentials()
     assert plugin.quota.api_key == "file-key"
+
+
+def test_the_dock_readout_reports_the_balance_and_windows(plugin, transport):
+    _inject_transport(plugin, transport)
+    plugin.save_credential("fixture-key")
+    plugin.quota.wait_for_refresh(5)
+    client = _client(plugin)
+
+    payload = client.get("/dock").json()
+
+    assert payload["ok"] is True
+    assert payload["text"] == "5h 20% · 周 30% · 月 76%"
+    assert payload["icon"] == "bolt"
+    assert payload["parts"] == [
+        {"label": "5h", "percent": 20, "tone": "ok"},
+        {"label": "周", "percent": 30, "tone": "ok"},
+        {"label": "月", "percent": 76, "tone": "warn"},
+    ]
+    assert payload["tone"] == "ok"
+    assert "fixture-key" not in json.dumps(payload)
+
+
+def test_the_dock_readout_follows_the_plugin_setting(plugin, transport):
+    _inject_transport(plugin, transport)
+    plugin.save_credential("fixture-key")
+    plugin.quota.wait_for_refresh(5)
+    plugin.config = {"dock_enabled": False}
+    client = _client(plugin)
+
+    assert client.get("/dock").json() == {
+        "ok": True, "enabled": False, "text": "", "tone": "ok",
+    }
+
+    plugin.config = {"dock_enabled": True}
+    payload = client.get("/dock").json()
+    assert payload["enabled"] is True
+    assert payload["text"]
+
+
+def test_the_dock_readout_explains_a_missing_key(plugin):
+    client = _client(plugin)
+
+    payload = client.get("/dock").json()
+
+    assert payload == {
+        "ok": False,
+        "enabled": True,
+        "text": "配额：未配置 Command Code API Key",
+        "tone": "warn",
+    }
+    assert "fixture-key" not in json.dumps(payload)
+
+
+def test_the_dock_readout_marks_exhausted_windows(plugin, transport):
+    _inject_transport(plugin, transport)
+    transport.responses["/alpha/billing/credits"] = (200, credit_body(below_threshold=True))
+    plugin.save_credential("fixture-key")
+    plugin.quota.wait_for_refresh(5)
+    client = _client(plugin)
+
+    payload = client.get("/dock").json()
+
+    assert payload["tone"] == "warn"
+    assert payload["text"] == "5h 20% · 周 30% · 月 76%"

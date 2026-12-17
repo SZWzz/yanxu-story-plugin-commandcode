@@ -30,7 +30,13 @@ def test_the_manifest_declares_one_iframe_page_in_the_workspace():
     pages = manifest["contributes"]["pages"]
     assert [page["id"] for page in pages] == ["overview"]
     assert pages[0]["layout"] == {"kind": "iframe", "entry": "pages/overview/index.html"}
-    assert pages[0]["nav"] == "workspace"
+    assert pages[0]["nav"] == "settings"
+
+    slots = {slot["slot"]: slot for slot in manifest["contributes"]["slots"]}
+    assert set(slots) == {"composer.dock", "settings.section"}
+    assert slots["composer.dock"]["layout"] == {"kind": "readout", "route": "/dock"}
+    assert slots["settings.section"]["layout"] == {"kind": "settings"}
+    assert manifest["contributes"]["settings"]["schema"]["properties"]["dock_enabled"]["default"] is True
 
 
 def test_the_package_packs_signs_and_verifies_without_the_test_suite(tmp_path):
@@ -43,7 +49,7 @@ def test_the_package_packs_signs_and_verifies_without_the_test_suite(tmp_path):
 
     verified = pack_plugin.verify_package(package.read_bytes())
     assert verified["manifest"]["id"] == "commandcode_quota"
-    assert verified["manifest"]["version"] == "0.2.0"
+    assert verified["manifest"]["version"] == "0.3.2"
     assert "plugin/main.py" in verified["files"]
     assert "plugin/commandcode.py" in verified["files"]
     assert not any(name.startswith("tests/") for name in verified["files"])
@@ -54,6 +60,8 @@ def test_the_package_packs_signs_and_verifies_without_the_test_suite(tmp_path):
 @pytest.mark.parametrize(
     "mutate",
     [
+        pytest.param(lambda m: m["contributes"]["pages"][0].update(nav="sidebar"),
+                     id="unknown-nav"),
         pytest.param(lambda m: m["contributes"]["pages"][0]["layout"].update(entry="/etc/passwd"),
                      id="absolute-entry"),
         pytest.param(lambda m: m["contributes"]["pages"][0]["layout"].update(entry="../outside.html"),
@@ -67,6 +75,29 @@ def test_the_package_packs_signs_and_verifies_without_the_test_suite(tmp_path):
     ],
 )
 def test_the_signer_refuses_page_declarations_the_host_would_reject(mutate):
+    manifest = copy.deepcopy(_manifest())
+    mutate(manifest)
+
+    with pytest.raises(pack_plugin.PackageError):
+        pack_plugin.validate_manifest(manifest)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        pytest.param(lambda m: m["contributes"]["slots"][0].update(slot="window.chrome"),
+                     id="unknown-host-slot"),
+        pytest.param(lambda m: m["contributes"]["slots"][0]["layout"].update(route="https://evil.example"),
+                     id="absolute-route"),
+        pytest.param(lambda m: m["contributes"]["slots"][0]["layout"].update(route="../escape"),
+                     id="parent-route"),
+        pytest.param(lambda m: m["contributes"]["slots"][0].update(layout={"kind": "settings"}),
+                     id="wrong-layout-for-dock"),
+        pytest.param(lambda m: m["permissions"].remove("ui:pages"),
+                     id="slots-without-permission"),
+    ],
+)
+def test_the_signer_refuses_slot_declarations_the_host_would_reject(mutate):
     manifest = copy.deepcopy(_manifest())
     mutate(manifest)
 

@@ -311,6 +311,37 @@ def status_hint(level: str) -> str:
     return STATUS_LABELS.get(level, STATUS_LABELS["ok"])[1]
 
 
+def build_readout_parts(model: dict[str, Any]) -> list[dict[str, Any]]:
+    """Structured dock segments: label, rounded used percentage and tone."""
+
+    windows = {str(row.get("key")): row for row in model.get("windows") or []}
+    parts: list[dict[str, Any]] = []
+    for key, label in (("fiveHour", "5h"), ("weekly", "周"), ("monthly", "月")):
+        window = windows.get(key)
+        if not window:
+            continue
+        used = _number(window.get("used"))
+        cap = _number(window.get("cap"))
+        if used is None or cap is None or cap <= 0:
+            continue
+        percent = min(100.0, max(0.0, used / cap * 100.0))
+        rounded = int(percent + 0.5)
+        tone = "error" if rounded >= 85 else "warn" if rounded >= 55 else "ok"
+        parts.append({"label": label, "percent": rounded, "tone": tone})
+    return parts
+
+
+def build_readout(model: dict[str, Any]) -> str:
+    """One-line composer readout: used percentages for the three windows.
+
+    Matches the upstream DSH plugin's dock: ``5h 4% · 周 40% · 月 70%``.
+    The balance and reset times stay in the popup/page.
+    """
+
+    parts = build_readout_parts(model)
+    return " · ".join(f"{part['label']} {part['percent']}%" for part in parts) if parts else "额度 —"
+
+
 def error_summary(model: dict[str, Any]) -> str:
     parts = [f"{row['label']} {row['message']}" for row in model.get("errors") or []]
     return "；".join(parts)

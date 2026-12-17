@@ -1,9 +1,10 @@
 """Command Code balance and quota page for Yanxu Story.
 
 Ported from ``dsh-commandcode-quota`` (MIT). The upstream package drew a status
-row under the DSH composer; Yanxu Story's host has no composer dock, so the same
-readout is a full page inside the workspace (``contributes.pages`` iframe), and
-the JSON the page is rendered from stays available at ``/dashboard``.
+row under the DSH composer; Yanxu Story draws it in the composer dock
+(``contributes.slots``) and keeps the full page at Settings → Plugins
+(``contributes.pages`` with ``nav: "settings"``); the JSON the page is rendered
+from stays available at ``/dashboard``.
 
 Credential resolution, in order:
 
@@ -32,7 +33,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from .commandcode import DEFAULT_BASE_URL, DEFAULT_TIMEOUT_SECONDS, QuotaSnapshotStore
-from .model import build_dashboard
+from .model import build_dashboard, build_readout, build_readout_parts
 from .view import PAGE_PATH, render_page
 
 PLUGIN_ID = "commandcode_quota"
@@ -103,7 +104,7 @@ def _clean_key(value: Any) -> str:
 class Plugin:
     def __init__(self) -> None:
         self.name = "Command Code Quota"
-        self.version = "0.2.0"
+        self.version = "0.3.2"
         self.enabled = True
         self.logger: Any = None
         self.host: Any = None
@@ -111,12 +112,15 @@ class Plugin:
         self.quota: QuotaSnapshotStore | None = None
         self._host_credential_available: bool | None = None
         self._last_source = "none"
+        self.config: dict[str, Any] = {}
 
     # ── host wiring ─────────────────────────────────────────────────────
 
     def setup(self, ctx: Any) -> None:
         self.logger = getattr(ctx, "logger", None)
         self.host = getattr(ctx, "host", None)
+        config = getattr(ctx, "config", None)
+        self.config = dict(config) if isinstance(config, dict) else {}
         self.storage_dir = _plugin_storage_dir(ctx)
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self.quota = QuotaSnapshotStore(
@@ -242,6 +246,10 @@ class Plugin:
         async def dashboard(refresh: int = 0):
             return JSONResponse(self.dashboard_payload(force=bool(refresh)))
 
+        @router.get("/dock")
+        async def dock(refresh: int = 0):
+            return JSONResponse(self.dock_payload(force=bool(refresh)))
+
         @router.get("/credentials")
         async def credentials():
             path, _ = self.credential_files()
@@ -303,6 +311,51 @@ class Plugin:
                 f"{row['label']} {row['message']}" for row in model["errors"]
             )
         return model
+
+    def dock_enabled(self) -> bool:
+        """Whether the author keeps the composer readout visible.
+
+        The host passes the saved settings as ``ctx.config`` at initialize; a
+        missing document keeps the dock on (the page itself is always there).
+        """
+
+        value = self.config.get("dock_enabled", True)
+        return value if isinstance(value, bool) else True
+
+    def dock_payload(self, *, force: bool = False) -> dict[str, Any]:
+        if not self.dock_enabled():
+            return {"ok": True, "enabled": False, "text": "", "tone": "ok"}
+        if self.quota is None:
+            return {
+                "ok": False,
+                "enabled": True,
+                "text": "配额：插件尚未初始化",
+                "tone": "warn",
+            }
+        model = self.dashboard_payload(force=force)
+        if not model.get("key_configured"):
+            return {
+                "ok": False,
+                "enabled": True,
+                "text": "配额：未配置 Command Code API Key",
+                "tone": "warn",
+            }
+        if not model.get("has_balance"):
+            return {
+                "ok": False,
+                "enabled": True,
+                "text": "配额：暂不可用",
+                "tone": "warn",
+            }
+        tone = "ok" if model.get("status") == "ok" else "warn"
+        return {
+            "ok": True,
+            "enabled": True,
+            "text": build_readout(model),
+            "tone": tone,
+            "icon": "bolt",
+            "parts": build_readout_parts(model),
+        }
 
     def render(self, *, force: bool = False, message: str | None = None) -> str:
         if self.quota is None:

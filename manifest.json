@@ -2,10 +2,10 @@
   "schema": 2,
   "id": "commandcode_quota",
   "name": "Command Code Quota",
-  "version": "0.2.0",
+  "version": "0.3.2",
   "entry": "plugin.main:Plugin",
   "publisher": "Yanxu Story",
-  "description": "读取 Command Code 账户的余额和 5 小时/每周/每月额度，在工作区里用一个只读页面展示。",
+  "description": "读取 Command Code 账户的余额和 5 小时/每周/每月额度，在设置侧栏注册一个只读页面展示。",
   "permissions": [
     "log",
     "network",
@@ -25,11 +25,46 @@
     "summary": "Balance, the 5-hour / weekly / monthly windows and reset times, read from Command Code's own account API."
   },
   "contributes": {
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "dock_enabled": {
+            "type": "boolean",
+            "title": "在 Agent 输入框下方显示额度",
+            "description": "关闭后仍可在设置侧栏「Command Code 额度」查看完整页面。",
+            "default": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "slots": [
+      {
+        "id": "dock_readout",
+        "slot": "composer.dock",
+        "title": "额度",
+        "layout": {
+          "kind": "readout",
+          "route": "/dock"
+        },
+        "permissions": []
+      },
+      {
+        "id": "settings_options",
+        "slot": "settings.section",
+        "title": "Command Code 额度选项",
+        "layout": {
+          "kind": "settings"
+        },
+        "permissions": []
+      }
+    ],
     "pages": [
       {
         "id": "overview",
         "title": "Command Code 额度",
-        "nav": "workspace",
+        "nav": "settings",
         "layout": {
           "kind": "iframe",
           "entry": "pages/overview/index.html"
